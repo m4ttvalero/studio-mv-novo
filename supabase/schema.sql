@@ -201,7 +201,6 @@ create table if not exists public.messages (
   phone text not null check (char_length(phone) between 8 and 30),
   type text not null check (type in ('Landing page','Site institucional','Funcionalidade personalizada','Ainda não sei')),
   description text not null check (char_length(description) between 10 and 3000),
-  budget text check (budget is null or char_length(budget) <= 120),
   status text not null default 'Nova'
     check (status in ('Nova','Em análise','Respondida','Convertida em cliente','Arquivada')),
   internal_notes text,
@@ -209,6 +208,9 @@ create table if not exists public.messages (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Remove dados de investimento enviados por versões anteriores do formulário.
+alter table public.messages drop column if exists budget;
 
 -- ===================================================================
 -- 6. CONTRATOS E ANEXOS

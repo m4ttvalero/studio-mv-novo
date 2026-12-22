@@ -3170,7 +3170,7 @@ function financeReports(main) {
   draw();
 }
 
-/* ===================== Mensagens e orçamentos ===================== */
+/* ===================== Mensagens ===================== */
 async function viewMessages(main, openId) {
   const st = { q: "", status: "" };
   const msgs = await q(
@@ -3182,7 +3182,7 @@ async function viewMessages(main, openId) {
   );
   shell(
     main,
-    "Mensagens e orçamentos",
+    "Mensagens",
     "",
     `
     <div class="toolbar">
@@ -3276,7 +3276,6 @@ function openMessage(m) {
       <dt>E-mail</dt><dd>${esc(m.email)}</dd>
       <dt>Telefone</dt><dd>${esc(m.phone)}</dd>
       <dt>Serviço</dt><dd>${esc(m.type)}</dd>
-      <dt>Orçamento</dt><dd>${esc(m.budget || "Não informado")}</dd>
       <dt>Recebida em</dt><dd>${fmtDateTime(m.created_at)}</dd>
     </dl>
     <h3 style="margin-top:16px">Descrição</h3>

@@ -910,7 +910,7 @@
           <li><a href="#sobre">Sobre</a></li>
           <li><a href="#contato">Contato</a></li>
         </ul>
-        <a href="#contato" class="btn btn-primary">Solicitar orçamento</a>
+        <a href="#contato" class="btn btn-primary">Solicitar projeto</a>
       </div>
     </header>
 
@@ -927,7 +927,7 @@
               desde o primeiro acesso.
             </p>
             <div class="actions rv" style="--d: 0.65s">
-              <a href="#contato" class="btn btn-primary">Solicitar orçamento</a>
+              <a href="#contato" class="btn btn-primary">Solicitar projeto</a>
               <a href="#servicos" class="btn btn-ghost">Conhecer serviços</a>
             </div>
           </div>
@@ -957,10 +957,10 @@
               <p>
                 Páginas criadas para apresentar uma oferta, divulgar um produto
                 ou serviço e levar o visitante a uma ação, como entrar em
-                contato ou solicitar um orçamento.
+                contato.
               </p>
               <a href="#contato" class="btn btn-ghost" data-type="Landing page"
-                >Solicitar orçamento</a
+                >Solicitar projeto</a
               >
             </article>
             <article class="service rv">
@@ -974,7 +974,7 @@
                 href="#contato"
                 class="btn btn-ghost"
                 data-type="Site institucional"
-                >Solicitar orçamento</a
+                >Solicitar projeto</a
               >
             </article>
             <article class="service rv">
@@ -988,7 +988,7 @@
                 href="#contato"
                 class="btn btn-ghost"
                 data-type="Funcionalidade personalizada"
-                >Solicitar orçamento</a
+                >Solicitar projeto</a
               >
             </article>
           </div>
@@ -1045,8 +1045,7 @@
               <div>
                 <h3>Proposta</h3>
                 <p>
-                  Apresentamos o escopo, o prazo e o orçamento para você
-                  avaliar.
+                  Apresentamos o escopo e o prazo para você avaliar.
                 </p>
               </div>
             </li>
@@ -1178,22 +1177,6 @@
               <label for="desc">Descrição do projeto <em>*</em></label>
               <textarea id="desc" name="desc" required></textarea>
               <span class="error" data-for="desc"></span>
-            </div>
-            <div class="field full">
-              <label for="budget">Faixa de investimento (opcional)</label>
-              <select id="budget" name="budget">
-                <option value="" selected>Selecione</option>
-                <option value="Entre R$ 1.500 e R$ 3.000">
-                  Entre R$ 1.500 e R$ 3.000
-                </option>
-                <option value="Entre R$ 3.000 e R$ 6.000">
-                  Entre R$ 3.000 e R$ 6.000
-                </option>
-                <option value="Acima de R$ 6.000">Acima de R$ 6.000</option>
-                <option value="Ainda não sei / prefiro conversar">
-                  Ainda não sei / prefiro conversar
-                </option>
-              </select>
             </div>
             <div class="actions-row">
               <span class="hint">Campos com * são obrigatórios.</span>
@@ -1598,7 +1581,6 @@
               phone: F.phone.value.trim(),
               type: F.type.value,
               description: F.desc.value.trim(),
-              budget: F.budget.value.trim() || null,
             });
             if (error) throw error;
             form.reset();
