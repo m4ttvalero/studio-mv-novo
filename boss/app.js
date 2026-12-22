@@ -2115,7 +2115,6 @@ const CLIENT_FIELDS = [
   { k: "email", l: "E-mail", t: "email" },
   { k: "phone", l: "Telefone" },
   { k: "whatsapp", l: "WhatsApp" },
-  { k: "instagram", l: "Instagram" },
   { k: "address", l: "Endereço (opcional)", full: 1 },
   { k: "notes", l: "Observações", t: "textarea", full: 1 },
 ];
@@ -2233,7 +2232,6 @@ async function viewClient(main, id) {
           <dt>E-mail</dt><dd>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : "—"}</dd>
           <dt>Telefone</dt><dd>${esc(c.phone || "—")}</dd>
           <dt>WhatsApp</dt><dd>${waLink(c.whatsapp)}</dd>
-          <dt>Instagram</dt><dd>${esc(c.instagram || "—")}</dd>
           <dt>Endereço</dt><dd>${esc(c.address || "—")}</dd>
           <dt>Cadastro</dt><dd>${fmtDate(c.created_at)}</dd>
         </dl>
@@ -3260,7 +3258,6 @@ function openMessage(m) {
     "—",
     "Studio MV | Sites e soluções digitais sob medida",
     "E-mail: studiomvcontato@gmail.com",
-    "Instagram: https://www.instagram.com/_studi0.mv/",
     "Site: https://studio-mv-novo.pages.dev/",
   ].join("\n");
   const emailBody = `${contactMessage}${emailSignature}`;
@@ -3779,7 +3776,6 @@ const SETTINGS_FIELDS = [
   { k: "company_name", l: "Nome da empresa" },
   { k: "footer_text", l: "Descrição do rodapé", t: "textarea", full: 1 },
   { k: "email", l: "E-mail de contato", t: "email" },
-  { k: "instagram", l: "Instagram (link completo)", t: "url" },
   { k: "phone", l: "Telefone / WhatsApp" },
   { k: "site_url", l: "Endereço do site", t: "url" },
 ];

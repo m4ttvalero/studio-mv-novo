@@ -120,7 +120,6 @@ create table if not exists public.clients (
   email text check (email is null or email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
   phone text check (phone is null or char_length(phone) <= 30),
   whatsapp text check (whatsapp is null or char_length(whatsapp) <= 30),
-  instagram text check (instagram is null or char_length(instagram) <= 80),
   address text,
   notes text,
   archived boolean not null default false,
@@ -323,6 +322,9 @@ create table if not exists public.settings (
   key text primary key,
   value text
 );
+
+alter table public.clients drop column if exists instagram;
+delete from public.settings where key = 'instagram';
 
 -- Publica as tabelas usadas pelo painel para atualizações em tempo real.
 do $$
