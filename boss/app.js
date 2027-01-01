@@ -3255,10 +3255,11 @@ function openMessage(m) {
   const emailSignature = [
     "",
     "",
-    "—",
-    "Studio MV | Sites e soluções digitais sob medida",
-    "E-mail: studiomvcontato@gmail.com",
-    "Site: https://studio-mv-novo.pages.dev/",
+    "Atenciosamente,",
+    "Equipe Studio MV",
+    "Sites e Sistemas",
+    "Site oficial: https://studiomvonline.com.br/",
+    "E-mail oficial: studiomvcontato@gmail.com",
   ].join("\n");
   const emailBody = `${contactMessage}${emailSignature}`;
   const gmailComposeUrl = `https://mail.google.com/mail/?authuser=studiomvcontato%40gmail.com&view=cm&fs=1&to=${encodeURIComponent(m.email)}&su=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;

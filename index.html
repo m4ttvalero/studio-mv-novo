@@ -1295,6 +1295,7 @@
                 type="tel"
                 autocomplete="tel"
                 placeholder="(00) 00000-0000"
+                maxlength="19"
                 required
               />
               <span class="error" data-for="phone"></span>
@@ -1734,6 +1735,50 @@
           const el = form.querySelector(`[data-for="${key}"]`);
           if (el) el.textContent = msg;
         };
+
+        const formatPhone = (value) => {
+          let digits = value.replace(/\D/g, "").slice(0, 13);
+          const hasCountryCode = digits.startsWith("55") && digits.length > 11;
+          if (hasCountryCode) digits = digits.slice(2);
+
+          const countryPrefix = hasCountryCode ? "+55 " : "";
+          if (!digits) return countryPrefix;
+
+          const areaCode = digits.slice(0, 2);
+          if (digits.length <= 2) return `${countryPrefix}(${areaCode}`;
+
+          const number = digits.slice(2);
+          const splitAt = number.length > 8 ? 5 : 4;
+          const formattedNumber =
+            number.slice(0, splitAt) +
+            (number.length > splitAt ? `-${number.slice(splitAt)}` : "");
+          return `${countryPrefix}(${areaCode}) ${formattedNumber}`;
+        };
+
+        F.phone.addEventListener("input", () => {
+          const raw = F.phone.value;
+          const cursor = F.phone.selectionStart ?? raw.length;
+          const digitsBeforeCursor = raw
+            .slice(0, cursor)
+            .replace(/\D/g, "").length;
+          const formatted = formatPhone(raw);
+          const formattedDigitCount = formatted.replace(/\D/g, "").length;
+          F.phone.value = formatted;
+
+          let nextCursor = formatted.length;
+          if (digitsBeforeCursor < formattedDigitCount) {
+            let digitsSeen = 0;
+            nextCursor = 0;
+            while (
+              nextCursor < formatted.length &&
+              digitsSeen < digitsBeforeCursor
+            ) {
+              if (/\d/.test(formatted[nextCursor])) digitsSeen++;
+              nextCursor++;
+            }
+          }
+          F.phone.setSelectionRange(nextCursor, nextCursor);
+        });
 
         form.addEventListener("input", (e) => {
           const key = e.target.name;
