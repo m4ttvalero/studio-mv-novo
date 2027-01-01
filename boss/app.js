@@ -770,12 +770,144 @@ async function run(fn, okMsg) {
   }
 }
 
-async function removeRecord(table, id, msg) {
-  if (!confirm(msg)) return;
-  await run(async () => {
-    const { error } = await sb.from(table).delete().eq("id", id);
+const DELETE_DEPENDENCIES = {
+  clients: [
+    { table: "contracts", foreignKey: "client_id" },
+    { table: "receivables", foreignKey: "client_id" },
+    { table: "payments", foreignKey: "client_id" },
+    { table: "projects", foreignKey: "client_id" },
+    { table: "waitlist", foreignKey: "client_id" },
+  ],
+  contracts: [
+    { table: "contract_files", foreignKey: "contract_id" },
+    { table: "receivables", foreignKey: "contract_id" },
+  ],
+  receivables: [{ table: "payments", foreignKey: "receivable_id" }],
+  projects: [{ table: "project_stages", foreignKey: "project_id" }],
+  expenses: [{ table: "expense_payments", foreignKey: "expense_id" }],
+};
+
+async function cleanupStorageObjects(bucket, paths, warning, cleanupWarnings) {
+  const uniquePaths = [...new Set(paths.filter(Boolean))];
+  for (let i = 0; i < uniquePaths.length; i += 100) {
+    try {
+      const { error } = await sb.storage
+        .from(bucket)
+        .remove(uniquePaths.slice(i, i + 100));
+      if (error) throw error;
+    } catch (error) {
+      console.error(`Falha ao limpar arquivos do bucket ${bucket}.`, error);
+      if (!cleanupWarnings.includes(warning)) cleanupWarnings.push(warning);
+    }
+  }
+}
+
+async function deleteRecordsCascade(
+  table,
+  ids,
+  root = false,
+  cleanupWarnings = [],
+) {
+  const recordIds = [...new Set(ids.filter(Boolean))];
+  if (!recordIds.length) return 0;
+
+  const fields = {
+    contract_files: "id,storage_path",
+    expenses: "id,receipt_path",
+    portfolio: "id,image_url",
+  }[table] || "id";
+  const records = await q(sb.from(table).select(fields).in("id", recordIds));
+  const existingIds = records.map((record) => record.id);
+  if (root && existingIds.length !== recordIds.length) {
+    throw new Error("O registro não existe mais ou você não tem permissão para excluí-lo.");
+  }
+  if (!existingIds.length) return 0;
+
+  for (const dependency of DELETE_DEPENDENCIES[table] || []) {
+    const children = await q(
+      sb
+        .from(dependency.table)
+        .select("id")
+        .in(dependency.foreignKey, existingIds),
+    );
+    await deleteRecordsCascade(
+      dependency.table,
+      children.map((child) => child.id),
+      false,
+      cleanupWarnings,
+    );
+  }
+
+  for (let i = 0; i < existingIds.length; i += 100) {
+    const { error } = await sb
+      .from(table)
+      .delete()
+      .in("id", existingIds.slice(i, i + 100));
     if (error) throw error;
-  }, "Registro excluído.");
+  }
+
+  if (table === "contract_files") {
+    await cleanupStorageObjects(
+      "contract-files",
+      records.map((record) => record.storage_path),
+      "Alguns anexos foram excluídos do painel, mas não puderam ser removidos do armazenamento.",
+      cleanupWarnings,
+    );
+  } else if (table === "expenses") {
+    await cleanupStorageObjects(
+      "expense-receipts",
+      records.map((record) => record.receipt_path),
+      "A despesa foi excluída, mas algum comprovante não pôde ser removido do armazenamento.",
+      cleanupWarnings,
+    );
+  } else if (table === "portfolio") {
+    const marker = "/portfolio-images/";
+    const paths = records
+      .map((record) => {
+        if (!record.image_url?.includes(marker)) return null;
+        try {
+          return decodeURIComponent(
+            record.image_url.split(marker)[1].split("?")[0],
+          );
+        } catch (error) {
+          console.error("Falha ao identificar a imagem do portfólio.", error);
+          if (
+            !cleanupWarnings.includes(
+              "O item foi excluído, mas sua imagem não pôde ser identificada para remoção.",
+            )
+          ) {
+            cleanupWarnings.push(
+              "O item foi excluído, mas sua imagem não pôde ser identificada para remoção.",
+            );
+          }
+          return null;
+        }
+      })
+      .filter(Boolean);
+    await cleanupStorageObjects(
+      "portfolio-images",
+      paths,
+      "O item foi excluído, mas a imagem não pôde ser removida do armazenamento.",
+      cleanupWarnings,
+    );
+  }
+  return existingIds.length;
+}
+
+async function removeRecord(table, id, msg, okMsg = "Registro excluído.") {
+  if (!confirm(msg)) return;
+  const cleanupWarnings = [];
+  try {
+    await deleteRecordsCascade(table, [id], true, cleanupWarnings);
+    if (cleanupWarnings.length) {
+      toast(`${okMsg} ${cleanupWarnings.join(" ")}`, false);
+    } else {
+      toast(okMsg);
+    }
+    await route();
+  } catch (error) {
+    toast(friendly(error), false);
+  }
 }
 
 async function toggleArchive(table, id) {
@@ -3853,7 +3985,7 @@ GACT["proj-del"] = (id) =>
   removeRecord(
     "projects",
     id,
-    "Excluir este projeto? As etapas também serão removidas. Esta ação não pode ser desfeita.",
+    "Excluir este projeto e suas etapas? Cobranças, contratos e itens da fila vinculados serão preservados, mas ficarão sem vínculo. Esta ação não pode ser desfeita.",
   );
 
 GACT["stage-del"] = (id) =>
@@ -3891,7 +4023,7 @@ GACT["cli-del"] = (id) =>
   removeRecord(
     "clients",
     id,
-    "Excluir este cliente? Os itens dele na fila de espera também serão excluídos. Projetos, contratos, cobranças ou pagamentos vinculados precisam ser removidos antes. Solicitações vinculadas serão preservadas.",
+    "Excluir este cliente e os dados relacionados? Projetos e etapas, fila de espera, contratos e anexos, cobranças e pagamentos serão excluídos. Solicitações recebidas serão preservadas sem vínculo. Esta ação não pode ser desfeita.",
   );
 
 GACT["con-new"] = () => contractForm();
@@ -3901,14 +4033,18 @@ GACT["con-del"] = (id) =>
   removeRecord(
     "contracts",
     id,
-    "Excluir este contrato? Anexos e histórico serão removidos. Esta ação não pode ser desfeita.",
+    "Excluir este contrato, seus anexos, cobranças e pagamentos? Projetos vinculados serão preservados. Esta ação não pode ser desfeita.",
   );
 
 GACT["rec-new"] = () => receivableForm();
 GACT["rec-edit"] = (id) =>
   receivableForm(FIN.receivables.find((r) => r.id === id));
 GACT["rec-del"] = (id) =>
-  removeRecord("receivables", id, "Excluir esta cobrança?");
+  removeRecord(
+    "receivables",
+    id,
+    "Excluir esta cobrança e todos os pagamentos vinculados? Esta ação não pode ser desfeita.",
+  );
 GACT["rec-pay"] = (id) => paymentForm(FIN.receivables.find((r) => r.id === id));
 GACT["rec-hist"] = (id) => {
   const r = FIN.receivables.find((x) => x.id === id);
@@ -3956,7 +4092,12 @@ GACT["rec-hist"] = (id) => {
 
 GACT["exp-new"] = () => expenseForm();
 GACT["exp-edit"] = (id) => expenseForm(FIN.expenses.find((x) => x.id === id));
-GACT["exp-del"] = (id) => removeRecord("expenses", id, "Excluir esta despesa?");
+GACT["exp-del"] = (id) =>
+  removeRecord(
+    "expenses",
+    id,
+    "Excluir esta despesa, seus pagamentos e o comprovante? Esta ação não pode ser desfeita.",
+  );
 GACT["exp-pay"] = (id) =>
   expensePaymentForm(FIN.expenses.find((expense) => expense.id === id));
 GACT["exp-hist"] = (id) => {
@@ -4015,28 +4156,13 @@ GACT["pf-edit"] = (id) =>
   q(sb.from("portfolio").select("*").eq("id", id).single())
     .then(portfolioForm)
     .catch((e) => toast(friendly(e), false));
-GACT["pf-del"] = async (id) => {
-  if (
-    !confirm("Excluir este item do portfólio? Esta ação não pode ser desfeita.")
-  )
-    return;
-  await run(async () => {
-    const { data } = await sb
-      .from("portfolio")
-      .select("image_url")
-      .eq("id", id)
-      .single();
-    const { error } = await sb.from("portfolio").delete().eq("id", id);
-    if (error) throw error;
-    const marker = "/portfolio-images/";
-    if (data && data.image_url && data.image_url.includes(marker)) {
-      const path = decodeURIComponent(
-        data.image_url.split(marker)[1].split("?")[0],
-      );
-      await sb.storage.from("portfolio-images").remove([path]);
-    }
-  }, "Item excluído do portfólio.");
-};
+GACT["pf-del"] = (id) =>
+  removeRecord(
+    "portfolio",
+    id,
+    "Excluir este item do portfólio e sua imagem? Esta ação não pode ser desfeita.",
+    "Item excluído do portfólio.",
+  );
 GACT["pf-up"] = (id) => run(() => swapOrder("portfolio", "sort_order", id, -1));
 GACT["pf-down"] = (id) =>
   run(() => swapOrder("portfolio", "sort_order", id, 1));
@@ -4062,19 +4188,13 @@ GACT["file-open"] = async (_id, btn) => {
   }
   window.open(data.signedUrl, "_blank", "noopener");
 };
-GACT["file-del"] = (id, btn) => {
-  if (!confirm("Remover este anexo? Esta ação não pode ser desfeita.")) return;
-  run(async () => {
-    const { error: e1 } = await sb.storage
-      .from(btn.dataset.bucket)
-      .remove([btn.dataset.path]);
-    if (e1) throw e1;
-    const { error: e2 } = await sb
-      .from(btn.dataset.table)
-      .delete()
-      .eq("id", id);
-    if (e2) throw e2;
-  }, "Anexo removido.");
+GACT["file-del"] = (id) => {
+  removeRecord(
+    "contract_files",
+    id,
+    "Remover este anexo? Esta ação não pode ser desfeita.",
+    "Anexo removido.",
+  );
 };
 
 /* ===================== Início ===================== */
